@@ -1,4 +1,4 @@
-/* global L, noUiSlider, BUILDINGS, RomeCheckins */
+/* global L, noUiSlider, BUILDINGS, RomeCheckins, RomeAccount */
 
 const PERIOD_COLORS = {
   "Ancient Roman": "marker-ancient-roman",
@@ -40,7 +40,11 @@ const WIKIPEDIA_TITLE_OVERRIDES = {
   "Giardino degli Aranci": "Giardino degli Aranci",
 };
 
-const DEFAULT_RANGE = [-500, 2024];
+// Include every building so list navigation can reveal even the oldest sites.
+const DEFAULT_RANGE = [
+  Math.min(-500, ...BUILDINGS.map((building) => building.year_start)),
+  Math.max(2024, ...BUILDINGS.map((building) => building.year_end)),
+];
 
 const PERIOD_ORDER = [
   "Ancient Roman",
@@ -178,7 +182,36 @@ const LABELS = {
 
 const I18N = {
   en: {
-    title: "Rome Architecture Map Demo",
+    title: "Rome Architecture Map",
+    travel: {
+      filters: "Filters", list: "My list", panels: "Map panels", locate: "My location", rome: "Back to Rome",
+      locating: "Finding your location…", located: "Your position is shown in blue. The circle indicates estimated accuracy.",
+      outside: "You are outside the Rome area. Use Back to Rome to continue exploring buildings.",
+      denied: "Location permission was denied. You can still explore buildings and open directions.",
+      timeout: "Location timed out. Please try again.", unavailable: "Location is unavailable. Check device location settings and try again.",
+      insecure: "Location requires HTTPS or localhost. Directions are still available.", unsupported: "This browser does not support location.",
+      position: "Your approximate position", directions: "Get directions ↗", walking: "Walking directions in Google Maps · opens a new tab",
+    },
+    accounts: {
+      title: "Your account", name: "Username", password: "Password",
+      login: "Sign in", register: "Create account", logout: "Sign out",
+      reload: "Refresh records", migrate: "Import guest records",
+      formHint: "Username: 3–32 letters, numbers, dots, underscores or hyphens. Password: 12–128 characters. Guest mode is available without signing in.",
+      checking: "Connecting to the account service…",
+      guest: "Guest mode · records are saved in this browser.",
+      signedIn: (name) => `Signed in as ${name} · records are saved to this server.`,
+      unavailable: "Guest mode · account features are available when you open the local backend at http://127.0.0.1:8000.",
+      accountHint: "Account records are saved to this server. Guest records stay separate; use Import guest records to merge them, or export a backup.",
+      saved: "Visit saved to your account on this server.", wantedSaved: "Added to your account wishlist on this server.",
+      loggedIn: "Signed in. Your account records have been loaded.", loggedOut: "Signed out. Your guest records have been restored.",
+      refreshed: "Account records refreshed. You can try the change again.", migrated: "Guest records merged into this account. The original browser records have been kept.",
+      credentials: "Check the username and password format above.", usernameTaken: "This username is already in use.",
+      wrongCredentials: "Incorrect username or password.", unauthorized: "Your session has expired. Sign in again to save changes.",
+      forbidden: "Request rejected. Refresh this page and sign in again.", network: "Unable to reach the account service. Your records have not been changed.",
+      serverError: "The server could not complete the request. Please try again.", rateLimited: "Too many attempts. Please wait 15 minutes before trying again.",
+      conflict: "Another page updated these records. Export your current records if needed, then select Refresh records and try again.",
+      busy: "Please wait for the current operation to finish.",
+    },
     tagline: "Rome wasn't built in a day.",
     filters: "Filters",
     period: "Period",
@@ -188,12 +221,21 @@ const I18N = {
     resetRange: "Reset Range",
     checkins: {
       title: "My visits",
-      all: "All", visited: "Visited", unvisited: "Not visited",
+      all: "All", visited: "Visited", unvisited: "Not visited", wanted: "Want to go",
+      listTitle: "My list", listWant: (count) => `Want to go (${count})`, listVisited: (count) => `Visited (${count})`,
+      listHint: "Select a building to find it on the map. This list includes all your saved buildings.",
+      emptyWanted: "Your next adventure starts here. Open a building and select ☆ Want to go.",
+      emptyVisited: "No visits yet. Open a building and check in to start your travel journal.",
+      wantAdd: "☆ Want to go", wantRemove: "★ Remove from wishlist",
+      wantedSaved: "Added to your wishlist in this browser.", wantedRemoved: "Removed from your wishlist.",
+      findOnMap: (name) => `Find ${name} on the map`, removeWanted: (name) => `Remove ${name} from wishlist`,
+      located: (name) => `Located ${name} on the map.`,
+      locatedReset: (name) => `Located ${name}. Map filters were reset to show this building.`,
       progress: (count, total) => `${count} / ${total} buildings visited`,
       progressLabel: "Visit progress",
       storageHint: "Saved in this browser only. Export a backup to move to another device or before clearing site data.",
-      importHint: "Import adds new visits and keeps existing records.",
-      export: "Export visits", import: "Import visits",
+      importHint: "Import merges visits and wishlist items, keeps existing notes, and moves visited buildings out of the wishlist. Older visit backups are supported.",
+      export: "Export backup", import: "Import backup",
       add: "Check in", edit: "Edit visit", remove: "Undo check-in",
       date: "Visit date", note: "Notes (optional)",
       notePlaceholder: "What would you like to remember?",
@@ -202,7 +244,7 @@ const I18N = {
       visitStatus: (date) => `✓ Visited · ${date}`,
       saved: "Visit saved in this browser.", removed: "Check-in removed.",
       exported: "Backup downloaded. Keep it to restore your visits.",
-      imported: ({ added, kept, skipped }) => `Imported ${added} new visits; kept ${kept} existing records; skipped ${skipped} unknown buildings.`,
+      imported: ({ added, kept, skipped, wishlistAdded, wishlistKept }) => `Added ${added} visits and ${wishlistAdded} wishlist items; kept ${kept} visits and ${wishlistKept} wishlist items; skipped ${skipped} unknown entries.`,
       invalid: "Use a valid visit date up to today and notes of no more than 1,000 characters.",
       invalidFile: "Import failed. Choose a valid backup exported by this map. Your records have not changed.",
       storage: "Unable to save visits. Allow browser storage and check available space, then reload. Your existing records have not changed.",
@@ -224,7 +266,36 @@ const I18N = {
     },
   },
   zh: {
-    title: "罗马建筑地图演示",
+    title: "罗马建筑地图",
+    travel: {
+      filters: "筛选", list: "我的清单", panels: "地图面板", locate: "我的位置", rome: "返回罗马",
+      locating: "正在获取位置……", located: "蓝点表示你的位置，圆圈表示估计的定位精度。",
+      outside: "你目前位于罗马区域之外，可点击「返回罗马」继续查看建筑。",
+      denied: "未获定位权限。你仍可浏览建筑并打开导航。", timeout: "定位超时，请重试。",
+      unavailable: "暂时无法获取位置，请检查设备定位设置后重试。",
+      insecure: "定位需要 HTTPS 或 localhost，本页仍可打开导航。", unsupported: "当前浏览器不支持定位。",
+      position: "你的大致位置", directions: "前往这里 ↗", walking: "在 Google Maps 查看步行路线 · 在新标签页打开",
+    },
+    accounts: {
+      title: "我的账号", name: "用户名", password: "密码",
+      login: "登录", register: "注册账号", logout: "退出登录",
+      reload: "刷新账号记录", migrate: "导入游客记录",
+      formHint: "用户名为 3–32 位字母、数字、点、下划线或短横线；密码为 12–128 个字符。不登录也可使用游客模式。",
+      checking: "正在连接账号服务……",
+      guest: "游客模式 · 记录保存在当前浏览器。",
+      signedIn: (name) => `已登录 ${name} · 记录保存在本地服务的数据库。`,
+      unavailable: "游客模式 · 使用 http://127.0.0.1:8000 打开本地后端后，可注册和登录账号。",
+      accountHint: "账号记录保存在当前服务的数据库。游客记录单独保留，可点击「导入游客记录」合并，也可导出备份。",
+      saved: "打卡已保存到当前账号的数据库。", wantedSaved: "已加入当前账号的想去清单，并保存到数据库。",
+      loggedIn: "登录成功，已载入该账号的记录。", loggedOut: "已退出账号，恢复游客记录。",
+      refreshed: "已刷新账号记录，可重新操作。", migrated: "游客记录已合并到当前账号，原始浏览器记录仍然保留。",
+      credentials: "请检查用户名和密码是否符合上方格式。", usernameTaken: "这个用户名已被使用。",
+      wrongCredentials: "用户名或密码不正确。", unauthorized: "登录已过期，请重新登录后保存。",
+      forbidden: "请求未通过验证，请刷新页面并重新登录。", network: "无法连接账号服务，原有记录未改变。",
+      serverError: "服务暂时无法处理请求，请稍后重试。", rateLimited: "尝试次数过多，请等待 15 分钟后重试。",
+      conflict: "另一个页面已更新记录。可先导出当前记录，再点击「刷新账号记录」并重新操作。",
+      busy: "正在处理，请等待当前操作完成。",
+    },
     tagline: "罗马不是一天建成的。",
     filters: "筛选",
     period: "时期",
@@ -234,11 +305,20 @@ const I18N = {
     resetRange: "重置范围",
     checkins: {
       title: "我的打卡",
-      all: "全部", visited: "已打卡", unvisited: "未打卡",
+      all: "全部", visited: "已打卡", unvisited: "未打卡", wanted: "想去",
+      listTitle: "我的清单", listWant: (count) => `想去（${count}）`, listVisited: (count) => `已打卡（${count}）`,
+      listHint: "点击建筑定位到地图。清单展示全部已保存建筑，不受地图筛选影响。",
+      emptyWanted: "下一站想去哪里？打开建筑弹窗，点击「☆ 想去」加入清单。",
+      emptyVisited: "还没有打卡记录。打开建筑弹窗打卡，开始记录你的旅程。",
+      wantAdd: "☆ 想去", wantRemove: "★ 取消收藏",
+      wantedSaved: "已加入想去清单，保存在当前浏览器。", wantedRemoved: "已从想去清单移除。",
+      findOnMap: (name) => `在地图上查看${name}`, removeWanted: (name) => `将${name}移出想去清单`,
+      located: (name) => `已在地图上定位：${name}。`,
+      locatedReset: (name) => `已定位：${name}。为显示该建筑，已重置地图筛选。`,
       progress: (count, total) => `已打卡 ${count} / 全部建筑 ${total}`,
       progressLabel: "打卡进度",
       storageHint: "记录仅保存在当前浏览器。换设备或清除网站数据前，请导出备份。",
-      importHint: "导入会合并新增打卡，保留已有记录。",
+      importHint: "备份包含打卡与想去清单。导入保留已有备注，已打卡建筑优先归入已打卡；兼容旧版备份。",
       export: "导出记录", import: "导入记录",
       add: "打卡", edit: "编辑记录", remove: "取消打卡",
       date: "到访日期", note: "备注（选填）",
@@ -248,7 +328,7 @@ const I18N = {
       visitStatus: (date) => `✓ 已打卡 · ${date}`,
       saved: "打卡记录已保存在当前浏览器。", removed: "已取消打卡。",
       exported: "备份已下载，请妥善保存以便恢复记录。",
-      imported: ({ added, kept, skipped }) => `新增 ${added} 条打卡，保留 ${kept} 条已有记录，跳过 ${skipped} 个未知建筑。`,
+      imported: ({ added, kept, skipped, wishlistAdded, wishlistKept }) => `新增 ${added} 条打卡、${wishlistAdded} 个想去，保留 ${kept} 条打卡、${wishlistKept} 个想去，跳过 ${skipped} 个未知条目。`,
       invalid: "请选择不晚于今天的有效日期，备注不能超过 1,000 字。",
       invalidFile: "导入失败，请选择本地图导出的有效备份。原有记录未改变。",
       storage: "无法保存，请允许浏览器存储并检查剩余空间，然后刷新页面。原有记录未改变。",
@@ -290,6 +370,95 @@ L.tileLayer(
 ).addTo(map);
 
 const markerLayer = L.layerGroup().addTo(map);
+const mobileViewport = window.matchMedia("(max-width: 900px)");
+const appShell = document.querySelector(".app");
+let mobilePanelOpen = false;
+let locationBusy = false;
+let locationStatus = "";
+let positionMarker = null;
+let positionAccuracy = null;
+
+function updateTravelText() {
+  const labels = I18N[currentLang].travel;
+  document.getElementById("mobile-filters").textContent = labels.filters;
+  document.getElementById("mobile-list").textContent = labels.list;
+  document.querySelector(".mobile-panel-controls").setAttribute("aria-label", labels.panels);
+  document.getElementById("locate-me").textContent = labels.locate;
+  document.getElementById("locate-me").disabled = locationBusy;
+  document.getElementById("return-rome").textContent = labels.rome;
+  document.getElementById("location-status").textContent = labels[locationStatus] || "";
+  if (positionMarker) positionMarker.setTooltipContent(labels.position);
+}
+
+function setMobilePanel(open) {
+  mobilePanelOpen = mobileViewport.matches && open;
+  appShell.classList.toggle("filters-collapsed", mobileViewport.matches && !mobilePanelOpen);
+  for (const id of ["mobile-filters", "mobile-list"]) {
+    document.getElementById(id).setAttribute("aria-expanded", String(mobilePanelOpen));
+  }
+  requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+}
+
+document.getElementById("mobile-filters").addEventListener("click", () => {
+  setMobilePanel(!mobilePanelOpen);
+  if (mobilePanelOpen) document.getElementById("filters-panel").scrollIntoView({ block: "start" });
+});
+document.getElementById("mobile-list").addEventListener("click", () => {
+  setMobilePanel(true);
+  document.querySelector(".my-list").open = true;
+  document.getElementById("my-list-title").scrollIntoView({ block: "center" });
+  document.querySelector("[data-list-filter][aria-pressed='true']")?.focus({ preventScroll: true });
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && mobilePanelOpen) {
+    setMobilePanel(false);
+    document.getElementById("mobile-filters").focus();
+  }
+});
+mobileViewport.addEventListener("change", () => {
+  const panelHadFocus = document.getElementById("filters-panel").contains(document.activeElement);
+  setMobilePanel(false);
+  if (mobileViewport.matches && panelHadFocus) document.getElementById("mobile-filters").focus();
+});
+setMobilePanel(false);
+
+document.getElementById("return-rome").addEventListener("click", () => {
+  setMobilePanel(false);
+  map.setView([41.9028, 12.4964], 13);
+});
+
+document.getElementById("locate-me").addEventListener("click", () => {
+  if (locationBusy) return;
+  if (!window.isSecureContext) { locationStatus = "insecure"; updateTravelText(); return; }
+  if (!navigator.geolocation) { locationStatus = "unsupported"; updateTravelText(); return; }
+  locationBusy = true;
+  locationStatus = "locating";
+  updateTravelText();
+  const fail = error => {
+    locationBusy = false;
+    locationStatus = error.code === 1 ? "denied" : error.code === 3 ? "timeout" : "unavailable";
+    updateTravelText();
+  };
+  try {
+    navigator.geolocation.getCurrentPosition(position => {
+      const { latitude, longitude, accuracy } = position.coords;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+        fail({ code: 2 }); return;
+      }
+      const point = [latitude, longitude];
+      if (positionMarker) map.removeLayer(positionMarker);
+      if (positionAccuracy) map.removeLayer(positionAccuracy);
+      positionAccuracy = L.circle(point, { radius: Number.isFinite(accuracy) ? Math.max(accuracy, 1) : 50, color: "#2474b5", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
+      positionMarker = L.circleMarker(point, { radius: 7, color: "#fff", weight: 2, fillColor: "#2474b5", fillOpacity: 1 }).addTo(map);
+      positionMarker.bindTooltip(I18N[currentLang].travel.position);
+      locationBusy = false;
+      locationStatus = Math.abs(latitude - 41.9028) > 0.3 || Math.abs(longitude - 12.4964) > 0.4 ? "outside" : "located";
+      setMobilePanel(false);
+      map.setView(point, accuracy > 10000 ? 10 : accuracy > 1000 ? 13 : 15);
+      updateTravelText();
+    }, fail, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+  } catch { fail({ code: 2 }); }
+});
 
 const periodFiltersEl = document.getElementById("period-filters");
 const typeFiltersAllEl = document.getElementById("type-filters-all");
@@ -311,15 +480,121 @@ const checkinProgressEl = document.getElementById("checkin-progress");
 const checkinProgressBar = document.getElementById("checkin-progress-bar");
 const checkinMessageEl = document.getElementById("checkin-message");
 const checkinImportFile = document.getElementById("checkin-import-file");
+const myListButtons = document.querySelectorAll("[data-list-filter]");
+const myListItems = document.getElementById("my-list-items");
+let activeListFilter = "wanted";
 let activeCheckinFilter = "all";
 let checkinMessage = null;
 let checkinStorage = null;
 try { checkinStorage = window.localStorage; } catch { /* Display a storage error below. */ }
 let checkinStore = new RomeCheckins.Store(checkinStorage, BUILDINGS.map((building) => building.id));
+let accountUser = null;
+let accountAvailable = false;
+let accountBusy = false;
+let accountChecking = true;
+let accountMessage = null;
+const accountAPI = new RomeAccount.API();
+
+function accountFeedback(key, error = false) {
+  accountMessage = { key, error };
+  const labels = I18N[currentLang].accounts;
+  const element = document.getElementById("account-message");
+  element.textContent = labels[key] || I18N[currentLang].checkins[key] || labels.serverError;
+  element.classList.toggle("is-error", error);
+}
+
+function updateAccountPanel() {
+  const labels = I18N[currentLang].accounts;
+  const names = { title: "title", nameLabel: "name", passwordLabel: "password", login: "login", register: "register", logout: "logout", reload: "reload", migrate: "migrate", formHint: "formHint" };
+  Object.entries(names).forEach(([id, label]) => {
+    document.getElementById(`account-${id.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`).textContent = labels[label];
+  });
+  document.getElementById("account-status").textContent = accountChecking ? labels.checking : accountUser
+    ? labels.signedIn(accountUser.username) : accountAvailable ? labels.guest : labels.unavailable;
+  document.getElementById("account-form").hidden = !accountAvailable || Boolean(accountUser);
+  document.getElementById("account-actions").hidden = !accountUser;
+  document.querySelectorAll(".account-panel button").forEach(button => { button.disabled = accountBusy; });
+  if (accountMessage) accountFeedback(accountMessage.key, accountMessage.error);
+}
+
+async function accountAction(action) {
+  if (accountBusy || checkinStore.busy) { accountFeedback("busy", true); return; }
+  accountBusy = true;
+  updateAccountPanel();
+  try { await action(); }
+  catch (error) { accountFeedback(error.message, true); }
+  finally { accountBusy = false; updateAccountPanel(); }
+}
+
+function useAccount(user, snapshot) {
+  // Construct first: an invalid response must not replace the current records.
+  const store = user ? new RomeAccount.Store(accountAPI, BUILDINGS.map(building => building.id), snapshot)
+    : new RomeCheckins.Store(checkinStorage, BUILDINGS.map(building => building.id));
+  accountUser = user;
+  checkinStore = store;
+  activeCheckinFilter = "all";
+  checkinMessage = null;
+  checkinMessageEl.textContent = "";
+  refreshCheckins();
+  if (store.loadError) showCheckinMessage(store.loadError, null, true);
+}
+
+async function signIn(register) {
+  const form = document.getElementById("account-form");
+  if (!form.reportValidity()) return;
+  await accountAction(async () => {
+    const username = document.getElementById("account-name").value;
+    const password = document.getElementById("account-password").value;
+    const session = await accountAPI.request(register ? "register" : "login", "POST", { username, password });
+    const snapshot = await accountAPI.request("state");
+    useAccount(session.user, snapshot);
+    document.getElementById("account-password").value = "";
+    accountFeedback("loggedIn");
+  });
+}
+
+document.getElementById("account-form").addEventListener("submit", event => { event.preventDefault(); signIn(false); });
+document.getElementById("account-register").addEventListener("click", () => signIn(true));
+document.getElementById("account-logout").addEventListener("click", () => accountAction(async () => {
+  try { await accountAPI.request("logout", "POST", {}); }
+  catch (error) { if (error.message !== "unauthorized") throw error; }
+  accountAPI.csrf = "";
+  useAccount(null);
+  accountFeedback("loggedOut");
+}));
+document.getElementById("account-reload").addEventListener("click", () => accountAction(async () => {
+  const session = await accountAPI.request("session");
+  if (!session.user) { useAccount(null); throw new Error("unauthorized"); }
+  useAccount(session.user, await accountAPI.request("state"));
+  accountFeedback("refreshed");
+}));
+document.getElementById("account-migrate").addEventListener("click", () => accountAction(async () => {
+  const guest = new RomeCheckins.Store(checkinStorage, BUILDINGS.map(building => building.id));
+  if (guest.loadError) throw new Error(guest.loadError);
+  await checkinStore.importJSON(guest.exportJSON());
+  refreshCheckins();
+  accountFeedback("migrated");
+}));
+
+async function initializeAccount() {
+  // A GitHub Pages deployment remains a standalone, fully functional guest site.
+  if (!["127.0.0.1", "localhost", "::1", "[::1]"].includes(window.location.hostname)) {
+    accountChecking = false;
+    updateAccountPanel();
+    return;
+  }
+  accountBusy = true;
+  try {
+    const session = await accountAPI.request("session");
+    accountAvailable = true;
+    if (session.user) useAccount(session.user, await accountAPI.request("state"));
+  } catch { /* Live Server and a stopped backend keep the guest mode available. */ }
+  finally { accountChecking = false; accountBusy = false; updateAccountPanel(); }
+}
 
 function showCheckinMessage(key, data = null, error = false) {
   checkinMessage = { key, data, error };
-  const text = I18N[currentLang].checkins[key];
+  const text = (accountUser && I18N[currentLang].accounts[key]) || I18N[currentLang].checkins[key] || I18N[currentLang].accounts[key] || I18N[currentLang].accounts.serverError;
   checkinMessageEl.textContent = typeof text === "function" ? text(data) : text;
   checkinMessageEl.classList.toggle("is-error", error);
 }
@@ -327,7 +602,8 @@ function showCheckinMessage(key, data = null, error = false) {
 function updateCheckinPanel() {
   const labels = I18N[currentLang].checkins;
   document.getElementById("checkin-title").textContent = labels.title;
-  document.getElementById("checkin-storage-hint").textContent = labels.storageHint;
+  document.getElementById("checkin-storage-hint").textContent = accountUser ? I18N[currentLang].accounts.accountHint : labels.storageHint;
+  updateAccountPanel();
   document.getElementById("checkin-import-hint").textContent = labels.importHint;
   document.getElementById("checkin-export").textContent = labels.export;
   document.getElementById("checkin-import").textContent = labels.import;
@@ -339,8 +615,126 @@ function updateCheckinPanel() {
     button.textContent = labels[button.dataset.checkinFilter];
     button.setAttribute("aria-pressed", String(button.dataset.checkinFilter === activeCheckinFilter));
   });
+  renderMyList();
   if (checkinMessage) showCheckinMessage(checkinMessage.key, checkinMessage.data, checkinMessage.error);
 }
+
+function formatVisitDate(date) {
+  return new Intl.DateTimeFormat(currentLang === "zh" ? "zh-CN" : "en-GB", {
+    year: "numeric", month: "short", day: "numeric",
+  }).format(new Date(`${date}T12:00:00`));
+}
+
+function renderMyList() {
+  const labels = I18N[currentLang].checkins;
+  document.getElementById("my-list-title").textContent = labels.listTitle;
+  document.getElementById("my-list-hint").textContent = labels.listHint;
+  myListButtons.forEach((button) => {
+    const wanted = button.dataset.listFilter === "wanted";
+    button.textContent = wanted ? labels.listWant(checkinStore.wantSize) : labels.listVisited(checkinStore.size);
+    button.setAttribute("aria-pressed", String(button.dataset.listFilter === activeListFilter));
+  });
+  const buildings = BUILDINGS.filter((building) => activeListFilter === "wanted"
+    ? checkinStore.wants(building.id) : checkinStore.has(building.id));
+  buildings.sort((a, b) => {
+    if (activeListFilter === "visited") {
+      const byDate = checkinStore.get(b.id).date.localeCompare(checkinStore.get(a.id).date);
+      if (byDate) return byDate;
+    }
+    return a.name.localeCompare(b.name);
+  });
+  const empty = document.getElementById("my-list-empty");
+  empty.textContent = activeListFilter === "wanted" ? labels.emptyWanted : labels.emptyVisited;
+  empty.hidden = buildings.length > 0;
+  myListItems.replaceChildren();
+  buildings.forEach((building, index) => {
+    const item = document.createElement("li");
+    const locate = document.createElement("button");
+    locate.type = "button";
+    locate.className = "my-list-location";
+    locate.dataset.buildingId = building.id;
+    locate.setAttribute("aria-label", labels.findOnMap(building.name));
+    const name = document.createElement("span");
+    name.className = "my-list-name";
+    name.textContent = building.name;
+    const meta = document.createElement("span");
+    meta.className = "my-list-meta";
+    const record = checkinStore.get(building.id);
+    meta.textContent = record ? `✓ ${formatVisitDate(record.date)}` : `☆ ${translateLabel("type", building.type)}`;
+    locate.append(name, meta);
+    if (record?.note) {
+      const note = document.createElement("span");
+      note.className = "my-list-note";
+      note.textContent = record.note;
+      locate.appendChild(note);
+    }
+    locate.addEventListener("click", () => focusBuilding(building.id));
+    item.appendChild(locate);
+    if (!record) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "my-list-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", labels.removeWanted(building.name));
+      remove.title = labels.removeWanted(building.name);
+      remove.addEventListener("click", async () => {
+        if (!await setWanted(building.id, false)) return;
+        const remaining = myListItems.querySelectorAll(".my-list-location");
+        (remaining[Math.min(index, remaining.length - 1)] || myListButtons[0]).focus();
+      });
+      item.appendChild(remove);
+    }
+    myListItems.appendChild(item);
+  });
+}
+
+async function setWanted(id, wanted) {
+  try {
+    if (accountBusy) throw new Error("busy");
+    await checkinStore.setWanted(id, wanted);
+    refreshCheckins();
+    showCheckinMessage(wanted ? "wantedSaved" : "wantedRemoved");
+    return true;
+  } catch (error) {
+    showCheckinMessage(error.message, null, true);
+    return false;
+  }
+}
+
+function focusBuilding(id) {
+  const entry = buildingMarkers.find(({ building }) => building.id === id);
+  if (!entry) return;
+  const { building, marker } = entry;
+  const [start, end] = getActiveRange();
+  const reset = !passesFilters(building) || building.year_start < start || building.year_end > end;
+  if (reset) {
+    activeCheckinFilter = "all";
+    periodState.forEach((_, value) => periodState.set(value, true));
+    typeState.forEach((_, value) => typeState.set(value, true));
+    heritageState.forEach((_, value) => heritageState.set(value, true));
+    setActiveTypeTab("all");
+    renderFilters();
+    setTypeFilterVisibility("all");
+    updateTypeLegend("all");
+    sliderEl.noUiSlider.set(DEFAULT_RANGE);
+    updateCheckinPanel();
+    updateMarkers();
+  }
+  setMobilePanel(false);
+  map.setView([building.lat, building.lon], Math.max(map.getZoom(), 15), { animate: false });
+  document.getElementById("map").scrollIntoView({ block: "center", behavior: "auto" });
+  map.invalidateSize({ pan: false });
+  marker.openPopup();
+  marker.getPopup().getElement()?.querySelector(".checkin-primary")?.focus({ preventScroll: true });
+  showCheckinMessage(reset ? "locatedReset" : "located", building.name);
+}
+
+myListButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    activeListFilter = button.dataset.listFilter;
+    renderMyList();
+  });
+});
 
 function refreshCheckins() {
   buildingMarkers.forEach(({ building, marker }) => {
@@ -380,6 +774,7 @@ document.getElementById("checkin-export").addEventListener("click", () => {
 document.getElementById("checkin-import").addEventListener("click", () => checkinImportFile.click());
 checkinImportFile.addEventListener("change", async () => {
   const file = checkinImportFile.files[0];
+  const destinationStore = checkinStore;
   checkinImportFile.value = "";
   if (!file) return;
   if (file.size > 2 * 1024 * 1024) { showCheckinMessage("tooLarge", null, true); return; }
@@ -387,7 +782,8 @@ checkinImportFile.addEventListener("change", async () => {
   try { contents = await file.text(); }
   catch { showCheckinMessage("readFile", null, true); return; }
   try {
-    const result = checkinStore.importJSON(contents);
+    if (accountBusy || destinationStore !== checkinStore) throw new Error("busy");
+    const result = await checkinStore.importJSON(contents);
     refreshCheckins();
     showCheckinMessage("imported", result);
   } catch (error) {
@@ -396,6 +792,7 @@ checkinImportFile.addEventListener("change", async () => {
 });
 
 window.addEventListener("storage", (event) => {
+  if (accountUser) return;
   if (event.key !== RomeCheckins.STORAGE_KEY && event.key !== null) return;
   checkinStore = new RomeCheckins.Store(checkinStorage, BUILDINGS.map((building) => building.id));
   checkinMessage = null;
@@ -725,6 +1122,7 @@ function updateReadout() {
 }
 
 function updateStaticText() {
+  updateTravelText();
   const langPack = I18N[currentLang];
   document.title = langPack.title;
   if (titleEl) titleEl.textContent = langPack.title;
@@ -888,9 +1286,10 @@ function createMarkerIcon(building) {
   const typeClass = getTypeClass(building.type);
   const iconSvg = TYPE_SVGS[building.type] || TYPE_SVGS["Civic Architecture"];
   const visited = checkinStore.has(building.id);
+  const wanted = checkinStore.wants(building.id);
   return L.divIcon({
     className: "",
-    html: `<div class="marker-icon ${markerClass} ${typeClass}${visited ? " is-visited" : ""}">${iconSvg}${visited ? '<span class="checkin-badge" aria-hidden="true">✓</span>' : ""}</div>`,
+    html: `<div class="marker-icon ${markerClass} ${typeClass}${visited || wanted ? " has-status" : ""}${visited ? " is-visited" : ""}">${iconSvg}${visited ? '<span class="checkin-badge" aria-hidden="true">✓</span>' : wanted ? '<span class="checkin-badge wanted-badge" aria-hidden="true">☆</span>' : ""}</div>`,
     iconSize: [30, 30],
     iconAnchor: [15, 15],
   });
@@ -906,7 +1305,7 @@ function createCheckinControls(building) {
   const status = document.createElement("p");
   status.className = "checkin-status";
   if (record) {
-    const formatted = new Intl.DateTimeFormat(currentLang === "zh" ? "zh-CN" : "en-GB", { year: "numeric", month: "short", day: "numeric" }).format(new Date(`${record.date}T12:00:00`));
+    const formatted = formatVisitDate(record.date);
     status.textContent = labels.visitStatus(formatted);
     summary.appendChild(status);
     if (record.note) {
@@ -922,17 +1321,21 @@ function createCheckinControls(building) {
   message.className = "checkin-message is-error";
   message.setAttribute("role", "alert");
 
-  function commit(date, note, remove = false) {
+  async function commit(date, note, remove = false) {
     try {
-      if (remove) checkinStore.remove(building.id);
-      else checkinStore.save(building.id, date, note);
+      if (accountBusy) throw new Error("busy");
+      section.querySelectorAll("button").forEach(button => { button.disabled = true; });
+      if (remove) await checkinStore.remove(building.id);
+      else await checkinStore.save(building.id, date, note);
       refreshCheckins();
       showCheckinMessage(remove ? "removed" : "saved");
       const item = buildingMarkers.find((entry) => entry.building.id === building.id);
       if (item?.marker.isPopupOpen()) item.marker.getPopup().getElement()?.querySelector(".checkin-primary")?.focus();
     } catch (error) {
-      message.textContent = labels[error.message] || labels.storage;
-      showCheckinMessage(error.message in labels ? error.message : "storage", null, true);
+      showCheckinMessage(error.message, null, true);
+      message.textContent = checkinMessageEl.textContent;
+    } finally {
+      section.querySelectorAll("button").forEach(button => { button.disabled = false; });
     }
   }
 
@@ -941,6 +1344,23 @@ function createCheckinControls(building) {
   primary.className = "checkin-primary";
   primary.textContent = record ? labels.edit : labels.add;
   actions.appendChild(primary);
+  if (!record) {
+    const want = document.createElement("button");
+    const wanted = checkinStore.wants(building.id);
+    want.type = "button";
+    want.className = "checkin-want";
+    want.textContent = wanted ? labels.wantRemove : labels.wantAdd;
+    want.setAttribute("aria-pressed", String(wanted));
+    want.addEventListener("click", async () => {
+      if (await setWanted(building.id, !wanted)) {
+        const entry = buildingMarkers.find(({ building: item }) => item.id === building.id);
+        if (entry?.marker.isPopupOpen()) entry.marker.getPopup().getElement()?.querySelector(".checkin-want")?.focus();
+      } else {
+        message.textContent = checkinMessageEl.textContent;
+      }
+    });
+    actions.appendChild(want);
+  }
   if (record) {
     const remove = document.createElement("button");
     remove.type = "button";
@@ -1038,6 +1458,19 @@ function createPopupContent(building) {
       <div>${building.description}</div>
   `;
   content.appendChild(createCheckinControls(building));
+  const directions = document.createElement("a");
+  const url = new URL("https://www.google.com/maps/dir/");
+  url.searchParams.set("api", "1");
+  url.searchParams.set("destination", `${building.lat},${building.lon}`);
+  url.searchParams.set("travelmode", "walking");
+  directions.href = url.href;
+  directions.target = "_blank";
+  directions.rel = "noopener noreferrer";
+  directions.className = "directions-link";
+  directions.textContent = I18N[currentLang].travel.directions;
+  directions.title = I18N[currentLang].travel.walking;
+  directions.setAttribute("aria-label", `${building.name} · ${I18N[currentLang].travel.walking}`);
+  content.appendChild(directions);
   return content;
 }
 
@@ -1083,7 +1516,8 @@ function passesFilters(building) {
   const { period, type, heritage } = building;
   const heritageOk = heritage ? heritageState.get(heritage) : true;
   const visited = checkinStore.has(building.id);
-  const checkinOk = activeCheckinFilter === "all" || (activeCheckinFilter === "visited" ? visited : !visited);
+  const checkinOk = activeCheckinFilter === "all" || (activeCheckinFilter === "wanted"
+    ? checkinStore.wants(building.id) : activeCheckinFilter === "visited" ? visited : !visited);
   return periodState.get(period) && typeState.get(type) && heritageOk && checkinOk;
 }
 
@@ -1125,3 +1559,4 @@ langButtons.forEach((btn) => {
 
 setLanguage(currentLang);
 if (checkinStore.loadError) showCheckinMessage(checkinStore.loadError, null, true);
+initializeAccount();
