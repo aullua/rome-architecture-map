@@ -31,11 +31,3 @@ python3 backend/server.py
 打开 **http://127.0.0.1:8000/** ，无需安装额外 Python 依赖。
 
 GitHub Pages 在线版使用游客模式，账号后端需要单独运行。不同网站或端口的浏览器记录不共享，迁移时请先导出再导入。
-
-## 开发说明
-
-架构、测试、Docker、API、备份和安全边界见 **[开发与部署文档](docs/DEVELOPMENT.md)**。
-
-目前已完成自动测试和页面交互模拟，真实手机效果、设备定位和 Docker 运行仍需进一步验证。数据库与备份请保留在本机，使用 Go Live 时建议将其放在项目目录之外。
-
-地图底图使用 CARTO 与 OpenStreetMap，需有效的 CARTO key；建筑信息与图片涉及 Wikipedia / Wikimedia 等来源，页面保留相应地图署名。
