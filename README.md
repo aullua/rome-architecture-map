@@ -52,7 +52,7 @@ For account features, install Python 3.9+ and run this command from the project 
 python3 backend/server.py
 ```
 
-打开 **http://127.0.0.1:8000/**，无需安装额外 Python 依赖。
+打开 **http://127.0.0.1:8000/** ，无需安装额外 Python 依赖。
 
 Open **http://127.0.0.1:8000/**. No additional Python packages are required.
 
